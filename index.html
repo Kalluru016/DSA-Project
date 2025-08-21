@@ -1,0 +1,602 @@
+<!--
+README
+
+Sorting Visualizer (Bubble, Insertion, Selection)
+
+How to use:
+- Adjust Array Size and Speed.
+- Enter optional custom comma-separated integers, or click Randomize.
+- Choose algorithm, then Start. Use Pause/Resume, Step ←/→, and Reset.
+- Hover bars to see values. Keyboard: Tab to focus controls; Space/Enter to activate.
+
+Testing hooks:
+- Toggle DEBUG by editing the script constant.
+- Call runDemo() from console to auto-play Bubble Sort on a fixed array.
+
+Works fully offline; no external dependencies.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Sorting Visualizer – Bubble, Insertion, Selection</title>
+	<style>
+		:root {
+			--bg: #0f172a;
+			--panel: #111827;
+			--text: #e5e7eb;
+			--muted: #9ca3af;
+			--accent: #22d3ee;
+			--accent-2: #a78bfa;
+			--danger: #f87171;
+			--success: #34d399;
+			--warning: #fbbf24;
+		}
+
+		* { box-sizing: border-box; }
+		html, body { height: 100%; }
+		body {
+			margin: 0;
+			font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+			background: var(--bg);
+			color: var(--text);
+			display: flex;
+			flex-direction: column;
+		}
+
+		a { color: var(--accent); }
+
+		header {
+			padding: 16px 20px;
+			background: linear-gradient(180deg, #0b1220, #0f172a);
+			border-bottom: 1px solid #1f2937;
+		}
+		header h1 {
+			margin: 0 0 6px 0;
+			font-size: 20px;
+			letter-spacing: 0.3px;
+		}
+		header p { margin: 0; color: var(--muted); font-size: 13px; }
+
+		.badges { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+		.badge { font-size: 11px; color: #0b1220; background: var(--accent); padding: 2px 8px; border-radius: 999px; }
+		.badge.secondary { background: var(--accent-2); }
+
+		.container { padding: 14px 20px; display: grid; gap: 14px; grid-template-columns: 320px 1fr; }
+		@media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+
+		.panel { background: var(--panel); border: 1px solid #1f2937; border-radius: 10px; padding: 12px; }
+		.panel h2 { margin: 0 0 10px 0; font-size: 14px; color: var(--muted); letter-spacing: 0.2px; }
+
+		.controls { display: grid; gap: 10px; }
+		.field { display: grid; gap: 6px; }
+		label { font-size: 12px; color: var(--muted); }
+		input[type="range"], select, input[type="text"] {
+			width: 100%;
+			background: #0b1220;
+			border: 1px solid #374151;
+			color: var(--text);
+			padding: 8px;
+			border-radius: 8px;
+		}
+		input[type="text"]::placeholder { color: #6b7280; }
+
+		.btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+		button {
+			background: #0b1220;
+			border: 1px solid #374151;
+			color: var(--text);
+			padding: 8px 10px;
+			border-radius: 8px;
+			cursor: pointer;
+			font-size: 13px;
+		}
+		button:hover { border-color: var(--accent); }
+		button[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+		.viz { position: relative; min-height: 260px; height: 44vh; display: flex; align-items: end; gap: 2px; padding: 10px; background: #0b1220; border: 1px dashed #374151; border-radius: 10px; overflow: hidden; }
+		.bar { flex: 1; background: #1f6feb; border-radius: 3px 3px 0 0; position: relative; min-width: 4px; }
+		.bar[data-highlight="compare"] { background: var(--warning); }
+		.bar[data-highlight="swap"] { background: var(--danger); }
+		.bar[data-highlight="sorted"] { background: var(--success); }
+		.bar:hover::after { content: attr(data-value); position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -6px); background: #111827; color: var(--text); padding: 2px 6px; border: 1px solid #374151; border-radius: 4px; font-size: 11px; white-space: nowrap; }
+
+		.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+		.metric { background: #0b1220; border: 1px solid #374151; border-radius: 8px; padding: 10px; text-align: center; }
+		.metric .v { display: block; font-size: 18px; margin-top: 4px; color: var(--accent); }
+
+		.toast { display: none; margin-top: 8px; padding: 8px; border-radius: 8px; background: #1f2937; border: 1px solid #374151; color: #fca5a5; font-size: 13px; }
+		.toast.show { display: block; }
+
+		footer { text-align: center; color: var(--muted); font-size: 12px; padding: 10px 0 20px; }
+	</style>
+</head>
+<body>
+	<header>
+		<h1>Sorting Visualizer</h1>
+		<p>Interactive animations for Bubble, Insertion, and Selection sort. Tune size and speed, step through, and inspect performance metrics.</p>
+		<div class="badges" aria-hidden="true">
+			<span class="badge">O(n²) average/worst</span>
+			<span class="badge secondary">In-place: O(1) space</span>
+		</div>
+	</header>
+
+	<div class="container">
+		<section class="panel" aria-labelledby="controls-title">
+			<h2 id="controls-title">Controls</h2>
+			<div class="controls">
+				<div class="field">
+					<label for="algo">Algorithm</label>
+					<select id="algo" aria-label="Algorithm selector" title="Choose sorting algorithm">
+						<option value="bubble">Bubble Sort</option>
+						<option value="insertion">Insertion Sort</option>
+						<option value="selection">Selection Sort</option>
+					</select>
+				</div>
+				<div class="field">
+					<label for="size">Array Size: <span id="sizeVal">30</span></label>
+					<input id="size" type="range" min="5" max="100" value="30" step="1" aria-label="Array size slider" title="Set number of elements" />
+				</div>
+				<div class="field">
+					<label for="speed">Speed</label>
+					<select id="speed" aria-label="Animation speed" title="Choose animation speed">
+						<option value="slow">Slow</option>
+						<option value="medium" selected>Medium</option>
+						<option value="fast">Fast</option>
+					</select>
+				</div>
+				<div class="field">
+					<label for="custom">Custom Input (comma-separated integers, e.g., 5,2,9)</label>
+					<input id="custom" type="text" placeholder="Optional: 10, 3, 25, 8" aria-label="Custom array input" />
+					<div id="toast" class="toast" role="alert" aria-live="polite"></div>
+				</div>
+				<div class="btns">
+					<button id="randomize" title="Generate a new random array" aria-label="Randomize array">Randomize</button>
+					<button id="start" title="Start sorting" aria-label="Start sorting">Start</button>
+					<button id="pause" title="Pause or resume animation" aria-label="Pause or resume" disabled>Pause</button>
+					<button id="stepPrev" title="Step backward one action" aria-label="Step backward" disabled>Step ←</button>
+					<button id="stepNext" title="Step forward one action" aria-label="Step forward" disabled>Step →</button>
+					<button id="reset" title="Reset to initial array" aria-label="Reset visualization" disabled>Reset</button>
+				</div>
+			</div>
+		</section>
+
+		<section class="panel" aria-labelledby="viz-title">
+			<h2 id="viz-title">Visualization</h2>
+			<div id="viz" class="viz" role="img" aria-label="Sorting visualization bars"></div>
+		</section>
+
+		<section class="panel" aria-labelledby="results-title">
+			<h2 id="results-title">Results</h2>
+			<div class="metrics">
+				<div class="metric" aria-live="polite">Comparisons <span class="v" id="cmp">0</span></div>
+				<div class="metric" aria-live="polite">Swaps <span class="v" id="swp">0</span></div>
+				<div class="metric" aria-live="polite">Iterations <span class="v" id="itr">0</span></div>
+				<div class="metric" aria-live="polite">Elapsed (ms) <span class="v" id="time">0</span></div>
+			</div>
+		</section>
+	</div>
+
+	<footer>
+		<span>Tip: Use keyboard arrows while focused on Step buttons.</span>
+	</footer>
+
+	<script>
+		const DEBUG = false;
+
+		// State
+		let currentArray = [];
+		let originalArray = [];
+		let steps = [];
+		let stepIndex = 0;
+		let isRunning = false;
+		let isPaused = false;
+		let lastFrameTime = 0;
+		let msPerStep = 80; // adjusted by speed
+		let rafId = null;
+		let stats = { comparisons: 0, swaps: 0, iterations: 0, startTime: 0, elapsed: 0 };
+
+		// Elements
+		const el = (id) => document.getElementById(id);
+		const vizEl = el('viz');
+		const sizeEl = el('size');
+		const sizeValEl = el('sizeVal');
+		const speedEl = el('speed');
+		const algoEl = el('algo');
+		const customEl = el('custom');
+		const toastEl = el('toast');
+		const btnRandom = el('randomize');
+		const btnStart = el('start');
+		const btnPause = el('pause');
+		const btnPrev = el('stepPrev');
+		const btnNext = el('stepNext');
+		const btnReset = el('reset');
+		const cmpEl = el('cmp');
+		const swpEl = el('swp');
+		const itrEl = el('itr');
+		const timeEl = el('time');
+
+		function showToast(message) {
+			toastEl.textContent = message;
+			toastEl.classList.add('show');
+			setTimeout(() => toastEl.classList.remove('show'), 2800);
+		}
+
+		function clamp(num, min, max) { return Math.max(min, Math.min(max, num)); }
+
+		function parseCustomInput(value) {
+			if (!value || !value.trim()) return null;
+			const parts = value.split(',').map(s => s.trim()).filter(Boolean);
+			if (parts.length === 0) return null;
+			const arr = [];
+			for (const p of parts) {
+				if (!/^[-+]?\d+$/.test(p)) {
+					return { error: 'Invalid input: only integers separated by commas.' };
+				}
+				const v = parseInt(p, 10);
+				if (!Number.isFinite(v)) return { error: 'Invalid number detected.' };
+				arr.push(v);
+			}
+			if (arr.length > 200) return { error: 'Too many numbers (max 200).' };
+			return { data: arr };
+		}
+
+		function generateArray(size) {
+			const n = clamp(Number(size) || 10, 5, 100);
+			const arr = Array.from({ length: n }, () => Math.floor(Math.random() * 500) + 5);
+			return arr;
+		}
+
+		function render(array, highlight = {}) {
+			vizEl.innerHTML = '';
+			if (!Array.isArray(array) || array.length === 0) {
+				vizEl.setAttribute('aria-label', 'Empty array');
+				return;
+			}
+			vizEl.setAttribute('aria-label', 'Bars representing array values');
+			const maxVal = Math.max(...array, 1);
+			const cap = 600;
+			const scale = (v) => Math.max(2, Math.min(cap, Math.round((v / maxVal) * cap)));
+			array.forEach((val, idx) => {
+				const bar = document.createElement('div');
+				bar.className = 'bar';
+				bar.style.height = scale(Math.abs(val)) + 'px';
+				bar.style.flex = '1 1 ' + (100 / array.length) + '%';
+				bar.setAttribute('data-value', String(val));
+				if (highlight[idx]) {
+					bar.setAttribute('data-highlight', highlight[idx]);
+				}
+				vizEl.appendChild(bar);
+			});
+		}
+
+		function updateMetrics() {
+			cmpEl.textContent = String(stats.comparisons);
+			swpEl.textContent = String(stats.swaps);
+			itrEl.textContent = String(stats.iterations);
+			timeEl.textContent = String(stats.elapsed);
+		}
+
+		function resetStats() {
+			stats = { comparisons: 0, swaps: 0, iterations: 0, startTime: 0, elapsed: 0 };
+			updateMetrics();
+		}
+
+		// Step model: { type: 'compare'|'swap'|'set'|'markSorted', i, j, values? }
+		function animateStep(step) {
+			if (!step) return;
+			const hl = {};
+			switch (step.type) {
+				case 'compare':
+					stats.comparisons++;
+					hl[step.i] = 'compare';
+					hl[step.j] = 'compare';
+					break;
+				case 'swap':
+					stats.swaps++;
+					[ currentArray[step.i], currentArray[step.j] ] = [ currentArray[step.j], currentArray[step.i] ];
+					hl[step.i] = 'swap';
+					hl[step.j] = 'swap';
+					break;
+				case 'set':
+					// used by insertion sort to place value
+					currentArray[step.i] = step.value;
+					hl[step.i] = 'swap';
+					break;
+				case 'markSorted':
+					hl[step.i] = 'sorted';
+					break;
+			}
+			stats.iterations++;
+			render(currentArray, hl);
+			updateMetrics();
+		}
+
+		function speedToMsPerStep(speed) {
+			switch (speed) {
+				case 'slow': return 220;
+				case 'fast': return 30;
+				default: return 80;
+			}
+		}
+
+		function startAnimation() {
+			if (isRunning) return;
+			if (!steps || steps.length === 0) return;
+			isRunning = true;
+			isPaused = false;
+			btnPause.textContent = 'Pause';
+			stats.startTime = performance.now();
+			lastFrameTime = 0;
+			loop();
+		}
+
+		function loop(ts) {
+			if (!isRunning) return;
+			runFrame(ts);
+			renderFrame();
+		}
+
+		function runFrame(ts) {
+			if (isPaused) { rafId = requestAnimationFrame(loop); return; }
+			if (lastFrameTime === 0) lastFrameTime = ts || performance.now();
+			const now = ts || performance.now();
+			const delta = now - lastFrameTime;
+			if (delta >= msPerStep) {
+				if (stepIndex < steps.length) {
+					animateStep(steps[stepIndex]);
+					stepIndex++;
+					lastFrameTime = now;
+				} else {
+					finishRun();
+					return;
+				}
+			}
+			rafId = requestAnimationFrame(loop);
+		}
+
+		function renderFrame() {
+			stats.elapsed = Math.round((performance.now() - (stats.startTime || performance.now())));
+			updateMetrics();
+		}
+
+		function finishRun() {
+			isRunning = false;
+			isPaused = false;
+			btnPause.textContent = 'Pause';
+			if (rafId) cancelAnimationFrame(rafId);
+			stats.elapsed = Math.round(performance.now() - (stats.startTime || performance.now()));
+			updateMetrics();
+			// mark all as sorted visually once done
+			render(currentArray, Object.fromEntries(currentArray.map((_, i) => [i, 'sorted'])));
+			enableControlsAfterRun();
+		}
+
+		function prepareSteps(algo) {
+			resetStats();
+			stepIndex = 0;
+			steps = [];
+			const arrCopy = currentArray.slice();
+			if (algo === 'bubble') steps = bubbleSortSteps(arrCopy);
+			else if (algo === 'insertion') steps = insertionSortSteps(arrCopy);
+			else if (algo === 'selection') steps = selectionSortSteps(arrCopy);
+			else steps = [];
+			if (DEBUG) console.log('Steps prepared', steps.length);
+		}
+
+		// Algorithms
+		/**
+		 * Bubble sort step generator.
+		 * Time: O(n^2) average/worst, Space: O(1) auxiliary.
+		 * @param {number[]} input
+		 * @returns {Array<{type:string,i:number,j?:number,value?:number}>}
+		 */
+		function bubbleSortSteps(input) {
+			const s = [];
+			const a = input;
+			const n = a.length;
+			let swapped;
+			for (let i = 0; i < n - 1; i++) {
+				swapped = false;
+				for (let j = 0; j < n - i - 1; j++) {
+					s.push({ type: 'compare', i: j, j: j + 1 });
+					if (a[j] > a[j + 1]) {
+						[a[j], a[j + 1]] = [a[j + 1], a[j]];
+						s.push({ type: 'swap', i: j, j: j + 1 });
+						swapped = true;
+					}
+				}
+				// mark last as sorted
+				s.push({ type: 'markSorted', i: n - i - 1 });
+				if (!swapped) break; // early exit
+			}
+			// mark remaining as sorted if exited early
+			for (let k = 0; k < n; k++) s.push({ type: 'markSorted', i: k });
+			return s;
+		}
+
+		/**
+		 * Insertion sort step generator.
+		 * Time: O(n^2) average/worst, Space: O(1) auxiliary.
+		 * @param {number[]} input
+		 * @returns {Array<{type:string,i:number,j?:number,value?:number}>}
+		 */
+		function insertionSortSteps(input) {
+			const s = [];
+			const a = input;
+			for (let i = 1; i < a.length; i++) {
+				let key = a[i];
+				let j = i - 1;
+				while (j >= 0 && a[j] > key) {
+					s.push({ type: 'compare', i: j, j: j + 1 });
+					a[j + 1] = a[j];
+					s.push({ type: 'set', i: j + 1, value: a[j] });
+					j--;
+				}
+				if (j >= 0) s.push({ type: 'compare', i: j, j: j + 1 });
+				a[j + 1] = key;
+				s.push({ type: 'set', i: j + 1, value: key });
+			}
+			for (let k = 0; k < a.length; k++) s.push({ type: 'markSorted', i: k });
+			return s;
+		}
+
+		/**
+		 * Selection sort step generator.
+		 * Time: O(n^2) average/worst, Space: O(1) auxiliary.
+		 * @param {number[]} input
+		 * @returns {Array<{type:string,i:number,j?:number,value?:number}>}
+		 */
+		function selectionSortSteps(input) {
+			const s = [];
+			const a = input;
+			const n = a.length;
+			for (let i = 0; i < n - 1; i++) {
+				let minIdx = i;
+				for (let j = i + 1; j < n; j++) {
+					s.push({ type: 'compare', i: minIdx, j });
+					if (a[j] < a[minIdx]) {
+						minIdx = j;
+					}
+				}
+				if (minIdx !== i) {
+					[a[i], a[minIdx]] = [a[minIdx], a[i]];
+					s.push({ type: 'swap', i, j: minIdx });
+				}
+				s.push({ type: 'markSorted', i });
+			}
+			for (let k = 0; k < n; k++) s.push({ type: 'markSorted', i: k });
+			return s;
+		}
+
+		function randomizeArray() {
+			const parsed = parseCustomInput(customEl.value);
+			if (parsed && parsed.error) {
+				showToast(parsed.error);
+				return;
+			}
+			if (parsed && parsed.data) {
+				currentArray = parsed.data.slice();
+			} else {
+				currentArray = generateArray(sizeEl.value);
+			}
+			originalArray = currentArray.slice();
+			render(currentArray);
+			enablePreRunControls();
+		}
+
+		function enablePreRunControls() {
+			btnStart.disabled = false;
+			btnPause.disabled = true;
+			btnPrev.disabled = false;
+			btnNext.disabled = false;
+			btnReset.disabled = false;
+		}
+
+		function enableDuringRunControls() {
+			btnStart.disabled = true;
+			btnPause.disabled = false;
+			btnPrev.disabled = false;
+			btnNext.disabled = false;
+			btnReset.disabled = false;
+		}
+
+		function enableControlsAfterRun() {
+			btnStart.disabled = false;
+			btnPause.disabled = true;
+			btnPrev.disabled = false;
+			btnNext.disabled = false;
+			btnReset.disabled = false;
+		}
+
+		function resetAll() {
+			if (rafId) cancelAnimationFrame(rafId);
+			isRunning = false; isPaused = false; btnPause.textContent = 'Pause';
+			currentArray = originalArray.slice();
+			steps = []; stepIndex = 0; resetStats();
+			render(currentArray);
+			enablePreRunControls();
+		}
+
+		function stepForward() {
+			if (stepIndex >= steps.length) return;
+			animateStep(steps[stepIndex]);
+			stepIndex++;
+		}
+
+		function stepBackward() {
+			if (stepIndex <= 0) return;
+			// Re-simulate from start to stepIndex-1 for correctness simplicity
+			currentArray = originalArray.slice();
+			resetStats();
+			const upto = stepIndex - 1;
+			for (let i = 0; i <= upto - 1; i++) animateStep(steps[i]);
+			stepIndex = Math.max(0, upto);
+		}
+
+		function onStart() {
+			if (!currentArray.length) { showToast('Array is empty. Click Randomize or enter custom input.'); return; }
+			prepareSteps(algoEl.value);
+			if (!steps.length) { showToast('No steps to run.'); return; }
+			enableDuringRunControls();
+			startAnimation();
+		}
+
+		function onPauseResume() {
+			if (!isRunning) return;
+			isPaused = !isPaused;
+			btnPause.textContent = isPaused ? 'Resume' : 'Pause';
+		}
+
+		function onSpeedChange() {
+			msPerStep = speedToMsPerStep(speedEl.value);
+		}
+
+		function onSizeChange() {
+			sizeValEl.textContent = String(sizeEl.value);
+			if (!isRunning) {
+				currentArray = generateArray(sizeEl.value);
+				originalArray = currentArray.slice();
+				render(currentArray);
+			}
+		}
+
+		function runDemo() {
+			DEBUG && console.log('Running demo...');
+			currentArray = [5, 1, 4, 2, 8];
+			originalArray = currentArray.slice();
+			render(currentArray);
+			sizeEl.value = String(currentArray.length);
+			sizeValEl.textContent = String(currentArray.length);
+			algoEl.value = 'bubble';
+			prepareSteps('bubble');
+			enableDuringRunControls();
+			startAnimation();
+		}
+
+		// Public for testing
+		window.runDemo = runDemo;
+
+		// Event listeners
+		btnRandom.addEventListener('click', randomizeArray);
+		btnStart.addEventListener('click', onStart);
+		btnPause.addEventListener('click', onPauseResume);
+		btnReset.addEventListener('click', resetAll);
+		btnNext.addEventListener('click', () => { if (isRunning) { isPaused = true; btnPause.textContent = 'Resume'; } stepForward(); });
+		btnPrev.addEventListener('click', () => { if (isRunning) { isPaused = true; btnPause.textContent = 'Resume'; } stepBackward(); });
+		sizeEl.addEventListener('input', onSizeChange);
+		speedEl.addEventListener('change', onSpeedChange);
+		customEl.addEventListener('change', () => { /* validation only on use */ });
+
+		// Keyboard accessibility tips
+		btnPrev.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); btnPrev.click(); } });
+		btnNext.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); btnNext.click(); } });
+
+		// Init
+		onSpeedChange();
+		onSizeChange();
+		randomizeArray();
+	</script>
+</body>
+</html>
