@@ -1,0 +1,425 @@
+<!--
+README – Sorting Visualizer (Offline Single-File Project)
+=======================================================
+Author: ChatGPT  (Generated)
+Description: Interactive visualization for Bubble Sort, Insertion Sort and Selection Sort algorithms.
+Features:
+• Adjustable array size (5–100) and animation speed (slow/medium/fast).
+• Buttons: Randomize, Start, Pause/Resume, Step ←/→, Reset, plus optional custom input.
+• Live counters for comparisons, swaps, iterations & elapsed time, with Big-O badges.
+• Accessible (ARIA labels, keyboard usable, high-contrast), works fully offline (no external assets).
+• `runDemo()` hook plays Bubble Sort on a fixed array; set DEBUG=true for console logs.
+Usage: Open this file in any modern browser – no setup required.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sorting Visualizer</title>
+<style>
+  /* ===== CSS Variables & Base ===== */
+  :root {
+    --bg: #f5f7fa;
+    --panel-bg: #ffffff;
+    --primary: #0077ff;
+    --secondary: #ff5722;
+    --compare: #ffc107;
+    --swap: #e91e63;
+    --text: #212121;
+    --border: #e0e0e0;
+    --bar: #2196f3;
+    --bar-hover: #1976d2;
+    --font: 'Segoe UI', Tahoma, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0; font-family: var(--font); background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  header { padding: 1rem 2rem; background: var(--primary); color: #fff; }
+  header h1 { margin: 0 0 .25rem 0; font-size: 1.75rem; }
+  header p { margin: 0; font-size: .9rem; opacity: .9; }
+
+  /* ===== Control Panel ===== */
+  #controls {
+    background: var(--panel-bg); padding: 1rem 2rem; box-shadow: 0 2px 4px rgba(0,0,0,.05);
+    display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;
+  }
+  .control-group { display: flex; flex-direction: column; font-size: .8rem; }
+  .control-group label { margin-bottom: .25rem; }
+  .control-group input[type="range"], .control-group input[type="text"], .control-group select {
+    min-width: 120px;
+  }
+  button {
+    padding: .5rem 1rem; border: 1px solid var(--primary); background: var(--primary); color: #fff;
+    border-radius: 4px; cursor: pointer; font-weight: 600; transition: background .2s;
+  }
+  button:hover, button:focus { background: #005dcc; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.secondary { background: var(--secondary); border-color: var(--secondary); }
+  button.secondary:hover { background: #d84315; }
+
+  /* ===== Visualization ===== */
+  #visualization {
+    flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px;
+    padding: 1rem; overflow: hidden; position: relative;
+  }
+  .bar {
+    background: var(--bar); width: 100%; max-width: 20px; position: relative;
+    transition: height .2s, background .2s;
+  }
+  .bar:hover { background: var(--bar-hover); }
+  .bar::after {
+    content: attr(data-value); position: absolute; top: -1.25rem; left: 50%; transform: translateX(-50%);
+    font-size: .7rem; color: var(--text); opacity: .8; white-space: nowrap;
+  }
+
+  /* ===== Results Panel ===== */
+  #results {
+    background: var(--panel-bg); padding: .5rem 2rem; border-top: 1px solid var(--border);
+    font-size: .85rem; display: flex; flex-wrap: wrap; gap: 1rem;
+  }
+  .badge { padding: .25rem .5rem; border-radius: 3px; background: var(--border); font-weight: 600; }
+
+  /* ===== Toast ===== */
+  #toast {
+    position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%);
+    background: #323232; color: #fff; padding: .75rem 1.25rem; border-radius: 4px;
+    opacity: 0; pointer-events: none; transition: opacity .3s;
+  }
+  #toast.show { opacity: 1; }
+
+  @media(max-width:600px){
+    button { font-size: .75rem; padding: .4rem .8rem; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Sorting Visualizer</h1>
+    <p>Watch Bubble, Insertion and Selection sorts in action. Adjust size & speed, step through, pause, or run demos.</p>
+  </header>
+
+  <section id="controls" aria-label="Control panel">
+    <div class="control-group" aria-label="Algorithm selection">
+      <label for="algoSelect">Algorithm</label>
+      <select id="algoSelect" aria-label="Select sorting algorithm">
+        <option value="bubble">Bubble Sort</option>
+        <option value="insertion">Insertion Sort</option>
+        <option value="selection">Selection Sort</option>
+      </select>
+    </div>
+    <div class="control-group" aria-label="Array size">
+      <label for="sizeSlider">Size: <span id="sizeLabel">50</span></label>
+      <input type="range" id="sizeSlider" min="5" max="100" value="50" />
+    </div>
+    <div class="control-group" aria-label="Speed control">
+      <label for="speedSlider">Speed: <span id="speedLabel">Medium</span></label>
+      <input type="range" id="speedSlider" min="0" max="2" value="1" />
+    </div>
+    <div class="control-group" aria-label="Custom array input">
+      <label for="customInput">Custom (comma-sep)</label>
+      <input type="text" id="customInput" placeholder="e.g., 3,5,1" />
+    </div>
+
+    <button id="randomBtn" title="Generate random array (R)" aria-label="Randomize">Randomize</button>
+    <button id="startBtn" title="Start animation (S)" aria-label="Start sorting">Start</button>
+    <button id="pauseBtn" title="Pause or resume (P)" aria-label="Pause or resume" disabled>Pause</button>
+    <button id="stepBackBtn" title="Step backward (←)" aria-label="Step backward" disabled>←</button>
+    <button id="stepFwdBtn" title="Step forward (→)" aria-label="Step forward" disabled>→</button>
+    <button id="resetBtn" class="secondary" title="Reset (X)" aria-label="Reset visualization">Reset</button>
+  </section>
+
+  <main id="visualization" tabindex="0" aria-label="Sorting visualization area"></main>
+
+  <section id="results" aria-label="Results panel">
+    <span class="badge" id="bigOBadge">O(n²)</span>
+    <span>Comparisons: <strong id="compCount">0</strong></span>
+    <span>Swaps: <strong id="swapCount">0</strong></span>
+    <span>Iterations: <strong id="iterCount">0</strong></span>
+    <span>Elapsed: <strong id="timeCount">0</strong> ms</span>
+  </section>
+
+  <div id="toast" role="alert" aria-live="assertive"></div>
+
+<script>
+/** DEBUG flag */
+const DEBUG = false;
+const log = (...args) => { if (DEBUG) console.log(...args); };
+
+/* ===== Global State ===== */
+let array = [];                // current array values
+let originalArray = [];        // copy for resets & stepping back
+let steps = [];                // list of animation steps
+let stepIndex = 0;             // current step pointer
+let isRunning = false;         // animation playing state
+let speedDelay = 150;          // ms per frame (updated via slider)
+let timerId = null;            // requestAnimationFrame id
+let startTime = 0;             // time when animation started
+let elapsed = 0;               // elapsed ms
+let counts = { comparisons:0, swaps:0, iterations:0 };
+
+/* ===== Utility / DOM ===== */
+const qs = sel => document.querySelector(sel);
+const sizeSlider = qs('#sizeSlider');
+const speedSlider = qs('#speedSlider');
+const speedLabel = qs('#speedLabel');
+const sizeLabel = qs('#sizeLabel');
+const algoSelect = qs('#algoSelect');
+const customInput = qs('#customInput');
+const vizEl = qs('#visualization');
+const compEl = qs('#compCount');
+const swapEl = qs('#swapCount');
+const iterEl = qs('#iterCount');
+const timeEl = qs('#timeCount');
+const bigOBadge = qs('#bigOBadge');
+const toastEl = qs('#toast');
+const randomBtn = qs('#randomBtn');
+const startBtn = qs('#startBtn');
+const pauseBtn = qs('#pauseBtn');
+const stepBackBtn = qs('#stepBackBtn');
+const stepFwdBtn = qs('#stepFwdBtn');
+const resetBtn = qs('#resetBtn');
+
+function showToast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(()=>toastEl.classList.remove('show'), 2500);
+}
+
+/* ===== Array Generation & Rendering ===== */
+function generateArray(size){
+  const arr = Array.from({length:size}, ()=>Math.floor(Math.random()*300)+20);
+  log('Generated array', arr);
+  return arr;
+}
+function render(arr, highlight={}){
+  vizEl.innerHTML='';
+  const maxVal = Math.max(...arr, 100);
+  arr.forEach((val, idx)=>{
+    const bar=document.createElement('div');
+    bar.className='bar';
+    bar.style.height=`${(val/maxVal)*100}%`;
+    bar.dataset.value=val;
+    bar.dataset.index=idx;
+    if(highlight.compare && highlight.compare.includes(idx)){
+      bar.style.background='var(--compare)';
+    } else if(highlight.swap && highlight.swap.includes(idx)){
+      bar.style.background='var(--swap)';
+    }
+    vizEl.appendChild(bar);
+  });
+}
+
+/* ===== Sorting Algorithms (Return Steps) ===== */
+/**
+ * Bubble Sort – Generates animation steps.
+ * Time: O(n²) avg/worst, O(n) best (already sorted)
+ * Space: O(1)
+ * @param {number[]} input
+ * @returns {{steps:Object[], counts:Object}}
+ */
+function bubbleSortSteps(input){
+  const a=input.slice();
+  const steps=[];
+  let comparisons=0, swaps=0, iterations=0;
+  for(let i=0;i<a.length-1;i++){
+    for(let j=0;j<a.length-i-1;j++){
+      steps.push({type:'compare', indices:[j,j+1]}); comparisons++; iterations++;
+      if(a[j]>a[j+1]){
+        steps.push({type:'swap', indices:[j,j+1]}); swaps++;
+        [a[j],a[j+1]]=[a[j+1],a[j]];
+      }
+    }
+  }
+  return {steps, counts:{comparisons, swaps, iterations}};
+}
+/**
+ * Insertion Sort – Generates animation steps.
+ * Time: O(n²) avg/worst, O(n) best.
+ * Space: O(1)
+ */
+function insertionSortSteps(input){
+  const a=input.slice();
+  const steps=[]; let comparisons=0, swaps=0, iterations=0;
+  for(let i=1;i<a.length;i++){
+    let key=a[i]; let j=i-1; iterations++;
+    while(j>=0){
+      steps.push({type:'compare', indices:[j,j+1]}); comparisons++;
+      if(a[j]>key){
+        steps.push({type:'swap', indices:[j,j+1]}); swaps++;
+        a[j+1]=a[j]; j--; iterations++;
+      } else break;
+    }
+    a[j+1]=key;
+  }
+  return {steps, counts:{comparisons, swaps, iterations}};
+}
+/**
+ * Selection Sort – Generates animation steps.
+ * Time: O(n²) always – Space: O(1)
+ */
+function selectionSortSteps(input){
+  const a=input.slice();
+  const steps=[]; let comparisons=0, swaps=0, iterations=0;
+  for(let i=0;i<a.length-1;i++){
+    let min=i;
+    for(let j=i+1;j<a.length;j++){
+      steps.push({type:'compare', indices:[min,j]}); comparisons++; iterations++;
+      if(a[j]<a[min]) min=j;
+    }
+    if(min!==i){
+      steps.push({type:'swap', indices:[i,min]}); swaps++;
+      [a[i],a[min]]=[a[min],a[i]];
+    }
+  }
+  return {steps, counts:{comparisons, swaps, iterations}};
+}
+
+/* ===== Animation Engine ===== */
+function resetCounts(){ counts={comparisons:0, swaps:0, iterations:0}; updateCounts(); }
+function updateCounts(){ compEl.textContent=counts.comparisons; swapEl.textContent=counts.swaps; iterEl.textContent=counts.iterations; }
+function updateTime(){ timeEl.textContent=elapsed.toFixed(0); }
+
+function animateLoop(timestamp){
+  if(!isRunning) return; // paused
+  if(!startTime) startTime=timestamp;
+  if(timestamp - (timerId||0) >= speedDelay){
+    if(stepIndex < steps.length){
+      const step=steps[stepIndex];
+      applyStep(step);
+      stepIndex++;
+    } else {
+      finishAnimation();
+      return;
+    }
+    timerId = timestamp;
+  }
+  elapsed = performance.now() - startTime;
+  updateTime();
+  requestAnimationFrame(animateLoop);
+}
+function applyStep(step){
+  const {type, indices}=step;
+  if(type==='compare') counts.comparisons++;
+  if(type==='swap') counts.swaps++;
+  counts.iterations++;
+  updateCounts();
+
+  if(type==='swap'){
+    // swap values in array and re-render affected bars
+    const [i,j]=indices;
+    [array[i], array[j]]=[array[j], array[i]];
+    render(array, {swap:indices});
+  } else if(type==='compare'){
+    render(array, {compare:indices});
+  }
+}
+function finishAnimation(){
+  isRunning=false; pauseBtn.textContent='Resume'; pauseBtn.disabled=true; startBtn.disabled=false; stepFwdBtn.disabled=true; stepBackBtn.disabled=true;
+  showToast('Completed!');
+}
+
+/* ===== Controls ===== */
+function prepareSteps(){
+  let result;
+  switch(algoSelect.value){
+    case 'bubble': result=bubbleSortSteps(array); bigOBadge.textContent='O(n²)'; break;
+    case 'insertion': result=insertionSortSteps(array); bigOBadge.textContent='O(n²)'; break;
+    case 'selection': result=selectionSortSteps(array); bigOBadge.textContent='O(n²)'; break;
+  }
+  steps=result.steps; counts=result.counts; updateCounts();
+}
+function startAnimation(){
+  prepareSteps();
+  isRunning=true; startBtn.disabled=true; pauseBtn.disabled=false; stepFwdBtn.disabled=true; stepBackBtn.disabled=true;
+  stepIndex=0; startTime=0; elapsed=0; requestAnimationFrame(animateLoop);
+}
+function togglePause(){
+  if(!steps.length) return;
+  isRunning=!isRunning;
+  pauseBtn.textContent=isRunning?'Pause':'Resume';
+  if(isRunning){ requestAnimationFrame(animateLoop); stepFwdBtn.disabled=true; stepBackBtn.disabled=true; }
+  else { stepFwdBtn.disabled=false; stepBackBtn.disabled=false; }
+}
+function stepForward(){
+  if(stepIndex<steps.length){ applyStep(steps[stepIndex]); stepIndex++; }
+}
+function stepBackward(){
+  if(stepIndex<=0) return;
+  // Re-render from scratch up to stepIndex-1
+  stepIndex--; array=originalArray.slice(); render(array);
+  resetCounts();
+  for(let i=0;i<stepIndex;i++) applyStep(steps[i]);
+}
+function resetAll(){
+  cancelAnimationFrame(timerId);
+  isRunning=false; steps=[]; stepIndex=0; elapsed=0; updateTime(); resetCounts();
+  pauseBtn.textContent='Pause'; pauseBtn.disabled=true; startBtn.disabled=false; stepFwdBtn.disabled=true; stepBackBtn.disabled=true;
+  array=originalArray.slice(); render(array);
+}
+
+/* ===== Event Listeners ===== */
+sizeSlider.addEventListener('input', ()=>{
+  sizeLabel.textContent=sizeSlider.value;
+});
+sizeSlider.addEventListener('change', ()=>{
+  array=generateArray(+sizeSlider.value); originalArray=array.slice(); render(array); resetAll();
+});
+
+speedSlider.addEventListener('input', ()=>{
+  const val=+speedSlider.value;
+  const labels=['Slow','Medium','Fast'];
+  speedLabel.textContent=labels[val];
+  speedDelay=[300,150,50][val];
+});
+
+randomBtn.addEventListener('click', ()=>{
+  array=generateArray(+sizeSlider.value); originalArray=array.slice(); render(array); resetAll();
+});
+startBtn.addEventListener('click', startAnimation);
+pauseBtn.addEventListener('click', togglePause);
+stepFwdBtn.addEventListener('click', stepForward);
+stepBackBtn.addEventListener('click', stepBackward);
+resetBtn.addEventListener('click', resetAll);
+
+customInput.addEventListener('change', ()=>{
+  const vals=customInput.value.split(',').map(s=>s.trim()).filter(Boolean);
+  if(!vals.length){ showToast('Input empty'); return; }
+  const nums=vals.map(Number);
+  if(nums.some(isNaN)) { showToast('Invalid numbers'); return; }
+  if(nums.length<5||nums.length>100){ showToast('Must have 5–100 numbers'); return; }
+  array=nums; sizeSlider.value=nums.length; sizeLabel.textContent=nums.length; originalArray=array.slice(); render(array); resetAll();
+});
+
+/* ===== Keyboard Shortcuts ===== */
+document.addEventListener('keydown', e=>{
+  switch(e.key.toLowerCase()){
+    case 'r': randomBtn.click(); break;
+    case 's': startBtn.click(); break;
+    case 'p': pauseBtn.click(); break;
+    case 'x': resetBtn.click(); break;
+    case 'arrowright': stepFwdBtn.click(); break;
+    case 'arrowleft': stepBackBtn.click(); break;
+  }
+});
+
+/* ===== Initialization ===== */
+function init(){
+  array=generateArray(+sizeSlider.value); originalArray=array.slice(); render(array);
+  speedSlider.dispatchEvent(new Event('input'));
+}
+
+/* ===== Testing Hook ===== */
+function runDemo(){
+  array=[5,1,4,2,8]; sizeSlider.value=array.length; sizeLabel.textContent=array.length;
+  originalArray=array.slice(); render(array);
+  algoSelect.value='bubble'; startAnimation();
+}
+
+window.addEventListener('load', init);
+window.runDemo=runDemo; // expose
+</script>
+</body>
+</html>
