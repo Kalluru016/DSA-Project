@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sorting Visualizer — Bubble, Insertion, Selection</title>
+    <style>
+        :root {
+            --bg: #0f1221;
+            --panel: #171a2e;
+            --panel-2: #1e2240;
+            --text: #e6e8f2;
+            --muted: #9aa0b4;
+            --primary: #7c93ff;
+            --accent: #ff6b6b;
+            --ok: #2ecc71;
+            --warn: #ffd166;
+            --bar: #7c93ff;
+            --bar-compare: #ffd166;
+            --bar-swap: #ff6b6b;
+            --bar-done: #2ecc71;
+            --focus: #9fb1ff55;
+        }
+
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            background: radial-gradient(1200px 800px at 80% -20%, #202551 0%, transparent 60%),
+                        radial-gradient(1000px 600px at -20% 0%, #1a1e43 0%, transparent 60%),
+                        var(--bg);
+            color: var(--text);
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #272a46;
+            background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0));
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        header .title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+        header .title .dot {
+            width: 12px; height: 12px; border-radius: 9999px; background: var(--primary);
+            box-shadow: 0 0 0 6px var(--focus);
+        }
+        header .title span.small {
+            font-weight: 500;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 16px;
+            padding: 16px;
+            min-height: 0;
+            flex: 1;
+        }
+
+        @media (max-width: 980px) {
+            main { grid-template-columns: 1fr; }
+        }
+
+        .panel {
+            background: linear-gradient(180deg, var(--panel), var(--panel-2));
+            border: 1px solid #262a4a;
+            border-radius: 14px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.03);
+        }
+
+        .controls { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+        .controls h2 { font-size: 1.05rem; margin: 0 0 2px; color: var(--muted); font-weight: 600; }
+        .row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+
+        .field { display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 10px; }
+        .field label { color: var(--muted); font-size: 0.95rem; }
+        .field select, .field input[type="text"] {
+            width: 100%;
+            background: #141732;
+            color: var(--text);
+            border: 1px solid #2a2f5a;
+            border-radius: 10px;
+            padding: 10px 12px;
+            outline: none;
+        }
+        .field input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+        .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .btns-ops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        button {
+            background: linear-gradient(180deg, #232955, #1a1f44);
+            border: 1px solid #2a2f5a;
+            color: var(--text);
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { border-color: #3a4082; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background: linear-gradient(180deg, #5873ff, #4159ee); border-color: #6280ff; }
+        .btn-warn { background: linear-gradient(180deg, #ff7b7b, #ff5959); border-color: #ff8c8c; }
+        .btn-ghost { background: #141732; }
+
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .stat {
+            background: #141732;
+            border: 1px solid #2a2f5a;
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+        .stat .label { font-size: 0.8rem; color: var(--muted); }
+        .stat .value { font-size: 1.05rem; font-weight: 700; }
+
+        .viz {
+            display: grid;
+            grid-template-rows: auto 1fr;
+            gap: 12px;
+            padding: 16px;
+        }
+        .viz-toolbar { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+        .legend { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .legend .item { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.9rem; }
+        .legend .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .legend .c-compare { background: var(--bar-compare); }
+        .legend .c-swap { background: var(--bar-swap); }
+        .legend .c-done { background: var(--bar-done); }
+
+        .bars-wrapper {
+            background: #0e1130;
+            border: 1px solid #262a4a;
+            border-radius: 12px;
+            padding: 14px 10px 6px;
+            display: grid;
+            grid-template-rows: 1fr 20px;
+            min-height: 320px;
+        }
+        .bars {
+            position: relative;
+            display: grid;
+            align-items: end;
+            height: 100%;
+            width: 100%;
+            gap: 2px;
+        }
+        .bar {
+            background: var(--bar);
+            border-radius: 6px 6px 0 0;
+            transition: height 0.15s linear, background-color 0.08s linear, transform 0.08s linear;
+        }
+        .bar.compare { background: var(--bar-compare); }
+        .bar.swap { background: var(--bar-swap); transform: translateY(-2px); }
+        .bar.done { background: var(--bar-done); }
+        .x-axis { color: var(--muted); font-size: 0.8rem; text-align: center; padding-top: 2px; }
+
+        .error { color: var(--accent); font-size: 0.9rem; min-height: 1.2em; }
+        .hint { color: var(--muted); font-size: 0.85rem; }
+    </style>
+    <link rel="icon" href="data:," />
+</head>
+<body>
+    <header>
+        <div class="title"><span class="dot"></span> Sorting Visualizer <span class="small">Bubble • Insertion • Selection</span></div>
+        <div class="hint">No libraries. Single file. Interactive DSA tool.</div>
+    </header>
+    <main>
+        <section class="panel controls" aria-label="Controls">
+            <h2>Controls</h2>
+            <div class="row">
+                <div class="field">
+                    <label for="algorithm">Algorithm</label>
+                    <select id="algorithm" aria-label="Select algorithm">
+                        <option value="bubble">Bubble Sort</option>
+                        <option value="insertion">Insertion Sort</option>
+                        <option value="selection">Selection Sort</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="size">Size</label>
+                    <input id="size" type="range" min="5" max="200" step="1" value="40" />
+                </div>
+                <div class="field">
+                    <label for="speed">Speed</label>
+                    <input id="speed" type="range" min="1" max="120" step="1" value="60" />
+                </div>
+                <div class="field">
+                    <label for="customInput">Custom Input</label>
+                    <input id="customInput" type="text" placeholder="e.g. 5,3,8,1,4" />
+                </div>
+                <div class="error" id="error"></div>
+
+                <div class="btns">
+                    <button id="randomize" class="btn-ghost" title="Generate random array">Randomize</button>
+                    <button id="applyInput" class="btn-ghost" title="Use custom input">Apply Input</button>
+                    <button id="reset" class="btn-ghost" title="Reset to initial state">Reset</button>
+                </div>
+                <div class="btns-ops">
+                    <button id="start" class="btn-primary" title="Start visualization">Start</button>
+                    <button id="pause" class="btn-ghost" title="Pause or resume" disabled>Pause</button>
+                    <button id="finish" class="btn-warn" title="Finish instantly" disabled>Finish</button>
+                </div>
+            </div>
+
+            <div class="stats" aria-label="Statistics">
+                <div class="stat"><div class="label">Steps</div><div id="steps" class="value">0</div></div>
+                <div class="stat"><div class="label">Comparisons</div><div id="comparisons" class="value">0</div></div>
+                <div class="stat"><div class="label">Swaps/Writes</div><div id="swaps" class="value">0</div></div>
+                <div class="stat"><div class="label">Elapsed</div><div id="elapsed" class="value">0.00s</div></div>
+            </div>
+        </section>
+
+        <section class="panel viz" aria-label="Visualization">
+            <div class="viz-toolbar">
+                <div class="legend">
+                    <span class="item"><span class="dot c-compare"></span>Compare</span>
+                    <span class="item"><span class="dot c-swap"></span>Swap/Write</span>
+                    <span class="item"><span class="dot c-done"></span>Sorted</span>
+                </div>
+                <div class="hint" id="statusHint">Ready</div>
+            </div>
+            <div class="bars-wrapper">
+                <div id="bars" class="bars" role="img" aria-label="Bar chart of array values"></div>
+                <div class="x-axis" id="xAxis"></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const dom = {
+            algorithm: document.getElementById('algorithm'),
+            size: document.getElementById('size'),
+            speed: document.getElementById('speed'),
+            customInput: document.getElementById('customInput'),
+            error: document.getElementById('error'),
+            randomize: document.getElementById('randomize'),
+            applyInput: document.getElementById('applyInput'),
+            reset: document.getElementById('reset'),
+            start: document.getElementById('start'),
+            pause: document.getElementById('pause'),
+            finish: document.getElementById('finish'),
+            bars: document.getElementById('bars'),
+            xAxis: document.getElementById('xAxis'),
+            steps: document.getElementById('steps'),
+            comparisons: document.getElementById('comparisons'),
+            swaps: document.getElementById('swaps'),
+            elapsed: document.getElementById('elapsed'),
+            statusHint: document.getElementById('statusHint'),
+        };
+
+        const state = {
+            baseArray: [],
+            array: [],
+            isRunning: false,
+            isPaused: false,
+            cancelRun: false,
+            startedAt: 0,
+            elapsedTimer: null,
+            generator: null,
+            stats: { steps: 0, comparisons: 0, swaps: 0 },
+        };
+
+        function getRandomArray(length, minVal = 5, maxVal = 100) {
+            const result = new Array(length);
+            for (let i = 0; i < length; i++) {
+                result[i] = Math.floor(Math.random() * (maxVal - minVal + 1)) + minVal;
+            }
+            return result;
+        }
+
+        function sanitizeArrayFromInput(text) {
+            const raw = text.split(',').map(s => s.trim()).filter(Boolean);
+            if (raw.length === 0) return { error: 'Please enter at least one number.' };
+            const values = [];
+            for (const token of raw) {
+                const n = Number(token);
+                if (!Number.isFinite(n)) {
+                    return { error: `Invalid number: "${token}"` };
+                }
+                values.push(n);
+            }
+            const min = Math.min(...values);
+            const max = Math.max(...values);
+            const spread = max - min || 1;
+            const normalized = values.map(v => Math.round(((v - min) / spread) * 100) + 5);
+            return { values: normalized, original: values };
+        }
+
+        function setGridColumnsForBars(count) {
+            dom.bars.style.gridTemplateColumns = `repeat(${count}, 1fr)`;
+        }
+
+        function renderBars(values) {
+            dom.bars.innerHTML = '';
+            setGridColumnsForBars(values.length);
+            const fragment = document.createDocumentFragment();
+            const maxVal = Math.max(...values);
+            for (let i = 0; i < values.length; i++) {
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+                const heightPercent = (values[i] / maxVal) * 100;
+                bar.style.height = `${Math.max(2, heightPercent)}%`;
+                bar.dataset.index = String(i);
+                fragment.appendChild(bar);
+            }
+            dom.bars.appendChild(fragment);
+            dom.xAxis.textContent = `${values.length} items`;
+        }
+
+        function updateBarHeights(values, highlighted = {}) {
+            const bars = dom.bars.children;
+            const maxVal = Math.max(...values);
+            for (let i = 0; i < bars.length; i++) {
+                const bar = bars[i];
+                const heightPercent = (values[i] / maxVal) * 100;
+                bar.style.height = `${Math.max(2, heightPercent)}%`;
+                bar.classList.remove('compare', 'swap', 'done');
+            }
+            if (highlighted.compare) {
+                for (const idx of highlighted.compare) {
+                    if (bars[idx]) bars[idx].classList.add('compare');
+                }
+            }
+            if (highlighted.swap) {
+                for (const idx of highlighted.swap) {
+                    if (bars[idx]) bars[idx].classList.add('swap');
+                }
+            }
+            if (highlighted.done) {
+                for (const idx of highlighted.done) {
+                    if (bars[idx]) bars[idx].classList.add('done');
+                }
+            }
+        }
+
+        function markAllDone() {
+            const bars = dom.bars.children;
+            for (let i = 0; i < bars.length; i++) {
+                bars[i].classList.remove('compare', 'swap');
+                bars[i].classList.add('done');
+            }
+        }
+
+        function resetStats() {
+            state.stats = { steps: 0, comparisons: 0, swaps: 0 };
+            renderStats();
+        }
+
+        function renderStats() {
+            dom.steps.textContent = String(state.stats.steps);
+            dom.comparisons.textContent = String(state.stats.comparisons);
+            dom.swaps.textContent = String(state.stats.swaps);
+        }
+
+        function startElapsed() {
+            state.startedAt = performance.now();
+            if (state.elapsedTimer) clearInterval(state.elapsedTimer);
+            state.elapsedTimer = setInterval(() => {
+                const ms = (performance.now() - state.startedAt) | 0;
+                dom.elapsed.textContent = `${(ms / 1000).toFixed(2)}s`;
+            }, 50);
+        }
+
+        function stopElapsed() {
+            if (state.elapsedTimer) clearInterval(state.elapsedTimer);
+            state.elapsedTimer = null;
+        }
+
+        function setUiRunning(running) {
+            state.isRunning = running;
+            dom.start.disabled = running;
+            dom.pause.disabled = !running;
+            dom.finish.disabled = !running;
+            dom.algorithm.disabled = running;
+            dom.size.disabled = running;
+            dom.customInput.disabled = running;
+            dom.applyInput.disabled = running;
+            dom.randomize.disabled = running;
+            dom.reset.disabled = running;
+        }
+
+        function setPaused(paused) {
+            state.isPaused = paused;
+            dom.pause.textContent = paused ? 'Resume' : 'Pause';
+            dom.statusHint.textContent = paused ? 'Paused' : 'Running';
+        }
+
+        function setStatus(text) {
+            dom.statusHint.textContent = text;
+        }
+
+        function delayMs() {
+            const speed = Number(dom.speed.value);
+            const maxDelay = 500;
+            const minDelay = 0;
+            const delay = maxDelay - Math.round((speed / 120) * maxDelay);
+            return Math.max(minDelay, delay);
+        }
+
+        function wait(ms) {
+            if (ms <= 0) return Promise.resolve();
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function* bubbleSort(arr) {
+            const a = arr;
+            const n = a.length;
+            for (let i = 0; i < n - 1; i++) {
+                let swapped = false;
+                for (let j = 0; j < n - i - 1; j++) {
+                    yield { type: 'compare', indices: [j, j + 1] };
+                    if (a[j] > a[j + 1]) {
+                        [a[j], a[j + 1]] = [a[j + 1], a[j]];
+                        swapped = true;
+                        yield { type: 'swap', indices: [j, j + 1] };
+                    }
+                }
+                yield { type: 'done', indices: [n - i - 1] };
+                if (!swapped) break;
+            }
+            yield { type: 'done_all' };
+        }
+
+        function* insertionSort(arr) {
+            const a = arr;
+            for (let i = 1; i < a.length; i++) {
+                const key = a[i];
+                let j = i - 1;
+                yield { type: 'compare', indices: [j, i] };
+                while (j >= 0 && a[j] > key) {
+                    a[j + 1] = a[j];
+                    yield { type: 'swap', indices: [j, j + 1] };
+                    j--;
+                    if (j >= 0) yield { type: 'compare', indices: [j, i] };
+                }
+                a[j + 1] = key;
+                yield { type: 'swap', indices: [j + 1] };
+            }
+            yield { type: 'done_all' };
+        }
+
+        function* selectionSort(arr) {
+            const a = arr;
+            const n = a.length;
+            for (let i = 0; i < n - 1; i++) {
+                let minIndex = i;
+                for (let j = i + 1; j < n; j++) {
+                    yield { type: 'compare', indices: [minIndex, j] };
+                    if (a[j] < a[minIndex]) {
+                        minIndex = j;
+                    }
+                }
+                if (minIndex !== i) {
+                    [a[i], a[minIndex]] = [a[minIndex], a[i]];
+                    yield { type: 'swap', indices: [i, minIndex] };
+                }
+                yield { type: 'done', indices: [i] };
+            }
+            yield { type: 'done_all' };
+        }
+
+        function getAlgorithmGenerator(name, arr) {
+            switch (name) {
+                case 'bubble': return bubbleSort(arr);
+                case 'insertion': return insertionSort(arr);
+                case 'selection': return selectionSort(arr);
+                default: return bubbleSort(arr);
+            }
+        }
+
+        async function performStep(step) {
+            state.stats.steps++;
+            switch (step.type) {
+                case 'compare':
+                    state.stats.comparisons++;
+                    updateBarHeights(state.array, { compare: step.indices });
+                    break;
+                case 'swap':
+                    state.stats.swaps++;
+                    updateBarHeights(state.array, { swap: step.indices });
+                    break;
+                case 'done':
+                    updateBarHeights(state.array, { done: step.indices });
+                    break;
+                case 'done_all':
+                    updateBarHeights(state.array);
+                    markAllDone();
+                    break;
+            }
+            renderStats();
+            await wait(delayMs());
+        }
+
+        async function runVisualization() {
+            if (state.isRunning) return;
+            setUiRunning(true);
+            setPaused(false);
+            state.cancelRun = false;
+            resetStats();
+            startElapsed();
+
+            const arrayCopy = state.array.slice();
+            state.generator = getAlgorithmGenerator(dom.algorithm.value, arrayCopy);
+            setStatus('Running');
+
+            for (let step of state.generator) {
+                if (state.cancelRun) break;
+                while (state.isPaused) {
+                    await wait(50);
+                    if (state.cancelRun) break;
+                }
+                state.array = arrayCopy;
+                await performStep(step);
+            }
+
+            setUiRunning(false);
+            setPaused(false);
+            stopElapsed();
+            setStatus('Finished');
+        }
+
+        function finishInstantly() {
+            if (!state.isRunning || !state.generator) return;
+            for (let step of state.generator) {
+                if (step.type === 'compare') state.stats.comparisons++;
+                if (step.type === 'swap') state.stats.swaps++;
+                state.stats.steps++;
+            }
+            state.array.sort((a, b) => a - b);
+            updateBarHeights(state.array);
+            markAllDone();
+            renderStats();
+            setUiRunning(false);
+            setPaused(false);
+            stopElapsed();
+            setStatus('Finished instantly');
+        }
+
+        function resetAll() {
+            state.cancelRun = true;
+            setUiRunning(false);
+            setPaused(false);
+            stopElapsed();
+            state.generator = null;
+            state.array = state.baseArray.slice();
+            renderBars(state.array);
+            resetStats();
+            dom.elapsed.textContent = '0.00s';
+            setStatus('Ready');
+        }
+
+        function randomizeArray() {
+            state.cancelRun = true;
+            const size = Number(dom.size.value);
+            state.baseArray = getRandomArray(size, 5, 100);
+            state.array = state.baseArray.slice();
+            renderBars(state.array);
+            resetStats();
+            setStatus('Randomized');
+        }
+
+        function applyCustomInput() {
+            const { values, error } = sanitizeArrayFromInput(dom.customInput.value);
+            dom.error.textContent = error || '';
+            if (error) return;
+            state.baseArray = values.slice();
+            state.array = state.baseArray.slice();
+            dom.size.value = String(values.length);
+            renderBars(state.array);
+            resetStats();
+            setStatus('Custom input applied');
+        }
+
+        function onSpeedChange() {
+            const d = delayMs();
+            const speed = Number(dom.speed.value);
+            dom.speed.title = `Speed: ${speed} | Delay: ${d}ms`;
+        }
+
+        function bindEvents() {
+            dom.randomize.addEventListener('click', randomizeArray);
+            dom.applyInput.addEventListener('click', applyCustomInput);
+            dom.reset.addEventListener('click', resetAll);
+            dom.start.addEventListener('click', runVisualization);
+            dom.pause.addEventListener('click', () => setPaused(!state.isPaused));
+            dom.finish.addEventListener('click', finishInstantly);
+
+            dom.size.addEventListener('input', () => {
+                if (state.isRunning) return;
+                randomizeArray();
+            });
+            dom.speed.addEventListener('input', onSpeedChange);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    if (!state.isRunning) runVisualization(); else setPaused(!state.isPaused);
+                }
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r') {
+                    e.preventDefault();
+                    randomizeArray();
+                }
+            });
+        }
+
+        function init() {
+            bindEvents();
+            randomizeArray();
+            onSpeedChange();
+        }
+
+        init();
+    </script>
+</body>
+</html>
+
